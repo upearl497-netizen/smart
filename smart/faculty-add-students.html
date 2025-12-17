@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Faculty - Add Students</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="home.html">Attendance Tracker</a>
+    </div>
+    <a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>
+  </nav>
+
+  <div class="container mt-4">
+    <div class="card shadow">
+      <div class="card-body">
+        <h4>Add Sample Students</h4>
+        <p class="text-muted">This will create 10 students and corresponding user accounts (password = <code>student123</code>) using the backend if available, otherwise saved in localStorage.</p>
+        <div class="mb-3">
+          <button id="addSampleBtn" class="btn btn-success">Add 10 Sample Students</button>
+          <button id="addRiyaBtn" class="btn btn-primary ms-2">Add faculty Riya + Tej, Pearl, Jiya</button>
+        </div>
+        <div id="result" class="mt-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="utils.js"></script>
+  <script>
+    document.getElementById('addSampleBtn').addEventListener('click', async function(){
+      const sample = [
+        ['Ravi Kumar','ravi1@example.com','BCA 1','Male','9876500001'],
+        ['Priya Sharma','priya1@example.com','BCA 1','Female','9876500002'],
+        ['Aman Singh','aman1@example.com','BCA 2','Male','9876500003'],
+        ['Neha Patel','neha1@example.com','MCA 1','Female','9876500004'],
+        ['Karan Mehta','karan1@example.com','BBA 1','Male','9876500005'],
+        ['Sonal Gupta','sonal1@example.com','MBA 1','Female','9876500006'],
+        ['Vikram Rao','vikram1@example.com','DIT','Male','9876500007'],
+        ['Meera Joshi','meera1@example.com','BCOM','Female','9876500008'],
+        ['Arjun Nair','arjun1@example.com','BTECH','Male','9876500009'],
+        ['Sana Khan','sana1@example.com','BSCIT','Female','9876500010']
+      ];
+      const results = [];
+      for (const s of sample) {
+        const [name,email,cls,gender,mobile] = s;
+        const studentObj = { name, email, class: cls, mobile, gender };
+        // Save student (backend if available)
+        let savedStudent = null;
+        if (window.utils && typeof utils.saveStudent === 'function') savedStudent = await utils.saveStudent(studentObj);
+        if (!savedStudent) {
+          const students = JSON.parse(localStorage.getItem('students')) || [];
+          const id = Date.now() + Math.floor(Math.random()*1000);
+          const stu = Object.assign({ id, studentId: 'STU' + String(students.length+1).padStart(3,'0') }, studentObj);
+          students.push(stu); localStorage.setItem('students', JSON.stringify(students)); savedStudent = stu;
+        }
+
+        // create user account for student
+        const userObj = { id: savedStudent.id, name: savedStudent.name, email: savedStudent.email, password: 'student123', role: 'student' };
+        let savedUser = null;
+        if (window.utils && typeof utils.saveUser === 'function') savedUser = await utils.saveUser(userObj);
+        if (!savedUser) {
+          const users = JSON.parse(localStorage.getItem('users')) || [];
+          users.push(userObj); localStorage.setItem('users', JSON.stringify(users)); savedUser = userObj;
+        }
+
+        results.push({ student: savedStudent, user: savedUser });
+        // small delay to avoid race conditions in naive backends
+        await new Promise(r=>setTimeout(r,100));
+      }
+
+      const out = document.getElementById('result');
+      out.innerHTML = `<div class="alert alert-success">Added ${results.length} students. Students can login with their email and password <strong>student123</strong>.</div>`;
+    });
+
+    document.getElementById('addRiyaBtn').addEventListener('click', async function(){
+      // Faculty Riya and three students Tej, Pearl, Jiya with password 12345678
+      const faculty = { name: 'Riya', email: 'riya@college.com', password: '12345678', role: 'faculty' };
+      let savedFaculty = null;
+      if (window.utils && typeof utils.saveUser === 'function') savedFaculty = await utils.saveUser(faculty);
+      if (!savedFaculty) {
+        const users = JSON.parse(localStorage.getItem('users')) || [];
+        users.push(Object.assign({ id: Date.now()+1 }, faculty));
+        localStorage.setItem('users', JSON.stringify(users));
+        savedFaculty = users[users.length-1];
+      }
+
+      const studentsToAdd = [
+        ['Tej Kumar','tej@student.com','BCA 1','Male','9876501111',70],
+        ['Pearl Roy','pearl@student.com','BCA 1','Female','9876502222',82],
+        ['Jiya Singh','jiya@student.com','BCA 2','Female','9876503333',72]
+      ];
+
+      const added = [];
+      for (const s of studentsToAdd) {
+        const [name,email,cls,gender,mobile,attendancePercent] = s;
+        const studentObj = { name, email, class: cls, mobile, gender };
+        let savedStudent = null;
+        if (window.utils && typeof utils.saveStudent === 'function') savedStudent = await utils.saveStudent(studentObj);
+        if (!savedStudent) {
+          const students = JSON.parse(localStorage.getItem('students')) || [];
+          const id = Date.now() + Math.floor(Math.random()*1000);
+          const stu = Object.assign({ id, studentId: 'STU' + String(students.length+1).padStart(3,'0') }, studentObj);
+          students.push(stu); localStorage.setItem('students', JSON.stringify(students)); savedStudent = stu;
+        }
+
+        // create user account
+        const userObj = { id: savedStudent.id, name: savedStudent.name, email: savedStudent.email, password: '12345678', role: 'student' };
+        if (window.utils && typeof utils.saveUser === 'function') await utils.saveUser(userObj);
+        else { const users = JSON.parse(localStorage.getItem('users')) || []; users.push(userObj); localStorage.setItem('users', JSON.stringify(users)); }
+
+        // add a report by Riya for this student so it shows on student side
+        const report = { id: Date.now() + Math.floor(Math.random()*1000), studentId: savedStudent.studentId || savedStudent.id, class: savedStudent.class, title: 'Instructor Report', description: 'Routine assessment', attendancePercent: attendancePercent, score: null, faculty: savedFaculty.name || savedFaculty.email, createdAt: new Date().toISOString() };
+        if (window.utils && typeof utils.saveReport === 'function') await utils.saveReport(report);
+        else { const reports = JSON.parse(localStorage.getItem('reports')) || []; reports.push(report); localStorage.setItem('reports', JSON.stringify(reports)); }
+
+        added.push(savedStudent);
+        await new Promise(r=>setTimeout(r,50));
+      }
+
+      const out = document.getElementById('result');
+      out.innerHTML = `<div class="alert alert-success">Added faculty Riya and ${added.length} students. Student password: <strong>12345678</strong>. Faculty password: <strong>12345678</strong>.</div>`;
+    });
+  </script>
+</body>
+</html>

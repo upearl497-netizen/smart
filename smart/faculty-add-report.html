@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Faculty - Add Report</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="home.html">Attendance Tracker</a>
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="faculty-dashboard.html">Dashboard</a></li>
+                </ul>
+            </div>
+        </div>
+        <a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="card shadow">
+            <div class="card-body p-4">
+                <h4>Add Report / Note for Student or Class</h4>
+                <form id="reportForm" class="mt-3">
+                    <div class="mb-3">
+                        <label class="form-label">Target Student (or leave blank to target whole class)</label>
+                        <select id="reportStudentId" class="form-select">
+                            <option value="">-- Select student (optional) --</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Class (optional)</label>
+                        <select id="reportClass" class="form-select">
+                            <option value="">— select class —</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Title</label>
+                            <input id="reportTitle" class="form-control" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Attendance %</label>
+                            <input id="reportAttendance" type="number" min="0" max="100" class="form-control" placeholder="e.g. 85">
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Score</label>
+                            <input id="reportScore" type="number" min="0" max="100" class="form-control" placeholder="e.g. 78">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description / Remarks</label>
+                        <textarea id="reportDescription" class="form-control" rows="3"></textarea>
+                    </div>
+                    <button class="btn btn-success">Save Report</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="classes.js"></script>
+    <script>
+        // Ensure reportClass select has the standard list if classes.js didn't populate it
+        (function(){
+            const clsSelect = document.getElementById('reportClass');
+            if (!clsSelect) return;
+            if (clsSelect.options.length > 1) return; // already populated
+            const classes = ["","BCA 1","BCA 2","MCA 1","MCA 2","BBA 1","BBA 2","BBA 3","MBA 1","MBA 2","DIT","BCOM","MCOM","BTECH","BSCIT","MTECH"];
+            classes.forEach(c => {
+                const opt = document.createElement('option'); opt.value = c; opt.textContent = c || '— select class —'; clsSelect.appendChild(opt);
+            });
+        })();
+    </script>
+    <script>
+        // populate classes via classes.js (it fills selects matching ids/data-fill)
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('reportForm');
+            const studentSelect = document.getElementById('reportStudentId');
+            const classSelect = document.getElementById('reportClass');
+            // populate students
+            const students = JSON.parse(localStorage.getItem('students')) || [];
+            students.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.studentId || s.id;
+                opt.textContent = `${s.name} — ${s.studentId || s.id} — ${s.class || ''}`;
+                studentSelect.appendChild(opt);
+            });
+
+            // populate classes if not already
+            if (classSelect.options.length <= 1) {
+                const classes = ["","BCA 1","BCA 2","MCA 1","MCA 2","BBA 1","BBA 2","BBA 3","MBA 1","MBA 2","DIT","BCOM","MCOM","BTECH","BSCIT","MTECH"];
+                classes.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c || '— select class —'; classSelect.appendChild(o); });
+            }
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const studentId = document.getElementById('reportStudentId').value || null;
+                const cls = document.getElementById('reportClass').value || null;
+                const title = document.getElementById('reportTitle').value.trim();
+                const description = document.getElementById('reportDescription').value.trim();
+                const attendanceVal = document.getElementById('reportAttendance').value;
+                const scoreVal = document.getElementById('reportScore').value;
+
+                const currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
+                const facultyName = currentUser ? (currentUser.name || currentUser.email) : 'Faculty';
+
+                // validate attendance if provided
+                let attendancePercent = null;
+                if (attendanceVal) {
+                    const n = Number(attendanceVal);
+                    if (isNaN(n) || n < 0 || n > 100) { alert('Attendance % must be between 0 and 100'); return; }
+                    attendancePercent = Math.round(n);
+                }
+
+                let score = null;
+                if (scoreVal) {
+                    const s = Number(scoreVal);
+                    if (isNaN(s) || s < 0 || s > 100) { alert('Score must be between 0 and 100'); return; }
+                    score = Math.round(s);
+                }
+
+                const reportObj = {
+                    id: Date.now(),
+                    studentId: studentId,
+                    class: cls,
+                    title,
+                    description,
+                    attendancePercent,
+                    score,
+                    faculty: facultyName,
+                    createdAt: new Date().toISOString()
+                };
+
+                (async () => {
+                    if (window.utils && typeof utils.saveReport === 'function') {
+                        const saved = await utils.saveReport(reportObj);
+                        if (saved) { alert('Report saved'); form.reset(); return; }
+                    }
+                    // fallback
+                    const reports = JSON.parse(localStorage.getItem('reports')) || [];
+                    reports.push(reportObj);
+                    localStorage.setItem('reports', JSON.stringify(reports));
+                    alert('Report saved (local)');
+                    form.reset();
+                })();
+            });
+        });
+    </script>
+</body>
+</html>

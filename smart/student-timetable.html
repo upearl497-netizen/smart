@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Student Timetable</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>body{font-family:Inter,system-ui;background:#f8f9fa} .card{margin-top:1rem}</style>
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-dark"><div class="container"><a class="navbar-brand" href="student.html">Student</a><div><a class="btn btn-sm btn-light" href="dashboard.html">Dashboard</a></div></div></nav>
+  <div class="container">
+    <div class="card"><div class="card-body">
+      <h4>Your Timetable (Week)</h4>
+      <canvas id="ttChart" style="max-height:300px"></canvas>
+    </div></div>
+  </div>
+  <script src="utils.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    const user = auth.getCurrentUser();
+    (async function(){
+      const data = await utils.getTimetable(user.class || 'BCA 1');
+      // if no timetable, create demo
+      const demo = data && data.length? data : [
+        { day:'Mon', slots:['9AM-Practical','11AM-Theory','2PM-Lab'] }, { day:'Tue', slots:['10AM-Practical','1PM-Theory'] }, { day:'Wed', slots:['9AM-Lab'] }, { day:'Thu', slots:['10AM-Practical'] }, { day:'Fri', slots:['11AM-Theory'] }
+      ];
+      const labels = demo.map(d=>d.day);
+      const counts = demo.map(d=>d.slots.length);
+      const ctx = document.getElementById('ttChart').getContext('2d'); new Chart(ctx,{ type:'bar', data:{ labels, datasets:[{ label:'Sessions per day', data:counts, backgroundColor:'rgba(99,102,241,0.7)' }] }, options:{ responsive:true } });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+/* Professional Attendance System Styles */
+:root{
+  --primary:#5162d5; --accent:#6f42c1; --bg:#f4f6fb; --card:#ffffff;
+}
+*{box-sizing:border-box}
+.body, body{font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;margin:0;background:linear-gradient(180deg,var(--bg),#eef2ff);color:#0f1724}
+.container{max-width:1100px;margin:2.5rem auto;padding:0 16px}
+.navbar{background:linear-gradient(90deg,var(--primary),var(--accent))}
+.navbar .navbar-brand{font-weight:700;color:#fff}
+.hero{display:flex;align-items:center;gap:2rem;padding:3rem;border-radius:12px;background:linear-gradient(135deg,#fff,#f8f9ff);box-shadow:0 10px 30px rgba(15,23,42,0.06)}
+.hero h1{margin:0;font-size:2rem;color:var(--primary)}
+.hero p{color:#606f87}
+.btn-primary {background:var(--primary);border:none;color:#fff;padding:.7rem 1.1rem;border-radius:10px;box-shadow:0 6px 18px rgba(81,98,213,.18);transition:transform .18s ease,box-shadow .18s}
+.btn-primary:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(81,98,213,.2)}
+.card{background:var(--card);border-radius:10px;padding:1rem;box-shadow:0 6px 18px rgba(15,23,42,.06);color:#0b1220}
+.grid{display:grid;grid-template-columns:1fr 340px;gap:1.25rem}
+.small-muted{color:rgba(11,18,32,0.65);font-size:.9rem}
+.stat{display:flex;flex-direction:column;gap:.25rem}
+.stat .num{font-weight:700;font-size:1.4rem}
+table{width:100%;border-collapse:collapse}
+th,td{padding:.6rem .8rem;text-align:left;color:#081029}
+thead th{background:#f1f4ff;color:#081029}
+tbody tr{background:#fff;border-bottom:1px solid #f1f3fb}
+tbody tr.marked{animation:highlight .8s ease}
+@keyframes highlight{from{background:#e6f7ff}to{background:#fff}}
+.toast{position:fixed;right:20px;top:20px;z-index:9999}
+.fade-in{animation:fadeIn .35s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.chart-card{height:260px}
+@media(max-width:900px){.grid{grid-template-columns:1fr;}.hero{flex-direction:column}}
+
+/* Contrast utilities */
+.text-on-dark{color:#ffffff !important}
+.text-on-light{color:#0b1220 !important}
+
+/* ensure low-att cards readable */
+.low-att{background:#fff3cd;color:#3b2f00}
+
+/* Buttons on dark background keep readable */
+.navbar .nav-link, .navbar .navbar-brand{color:#fff}
+

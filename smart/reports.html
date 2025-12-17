@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Attendance Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+    <!-- Navigation Header -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">Attendance Tracker</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" href="admin-dashboard.html">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="reports.html">Reports</a></li>
+                    <li class="nav-item"><a class="nav-link" href="alerts.html">Alerts</a></li>
+                    <li class="nav-item"><a class="nav-link" href="hybrid-support.html">Hybrid Support</a></li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item d-flex align-items-center">
+                        <span id="userRoleBadge" class="badge bg-secondary me-2" style="display:none"></span>
+                        <a class="nav-link" href="#" onclick="logout()">Logout</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h1 class="mb-4">Attendance Reports</h1>
+
+        <!-- Report Filters -->
+        <div class="card mb-4">
+            <div class="card-header">Report Filters</div>
+            <div class="card-body">
+                <form id="reportForm">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <label for="reportType" class="form-label">Report Type</label>
+                            <select class="form-control" id="reportType" required>
+                                <option value="class">Class-wise Report</option>
+                                <option value="subject">Subject-wise Report</option>
+                                <option value="student">Student-wise Report</option>
+                                <option value="faculty">Faculty-wise Report</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="classFilter" class="form-label">Class</label>
+                            <select class="form-control" id="classFilter">
+                                <option value="">All Classes</option>
+                                <option value="CS-A">CS-A</option>
+                                <option value="CS-B">CS-B</option>
+                                <option value="IT-A">IT-A</option>
+                                <option value="IT-B">IT-B</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="dateFrom" class="form-label">From Date</label>
+                            <input type="date" class="form-control" id="dateFrom">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="dateTo" class="form-label">To Date</label>
+                            <input type="date" class="form-control" id="dateTo">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-3">Generate Report</button>
+                    <button type="button" class="btn btn-secondary mt-3 ms-2" onclick="exportReport()">Export PDF</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Report Summary Cards -->
+        <div class="row mb-4" id="summaryCards">
+            <div class="col-md-3">
+                <div class="card text-white bg-primary">
+                    <div class="card-body">
+                        <h5 class="card-title">Total Sessions</h5>
+                        <h2 id="totalSessions">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-success">
+                    <div class="card-body">
+                        <h5 class="card-title">Avg Attendance</h5>
+                        <h2 id="avgAttendance">0%</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-warning">
+                    <div class="card-body">
+                        <h5 class="card-title">Defaulters</h5>
+                        <h2 id="defaulters">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-info">
+                    <div class="card-body">
+                        <h5 class="card-title">Total Students</h5>
+                        <h2 id="totalStudents">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">Attendance Distribution</div>
+                    <div class="card-body">
+                        <canvas id="distributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">Trend Analysis</div>
+                    <div class="card-body">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detailed Report Table -->
+        <div class="card">
+            <div class="card-header">Detailed Report</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped" id="reportTable">
+                        <thead>
+                            <tr id="tableHeader">
+                                <!-- Dynamic headers -->
+                            </tr>
+                        </thead>
+                        <tbody id="reportTableBody">
+                            <!-- Dynamic content -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Check authentication
+        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        if (!currentUser) {
+            window.location.href = 'login.html';
+        }
+        // Show role badge
+        if (currentUser && document.getElementById('userRoleBadge')) {
+            const badge = document.getElementById('userRoleBadge');
+            badge.textContent = (currentUser.role || '').toUpperCase();
+            badge.style.display = 'inline-block';
+        }
+
+        // Populate class filter from registered students (keeps in sync with registration)
+        (function populateClassesFromStudents() {
+            const classSelect = document.getElementById('classFilter');
+            if (!classSelect) return;
+            const students = JSON.parse(localStorage.getItem('students')) || [];
+            const classes = Array.from(new Set(students.map(s => s.class).filter(Boolean))).sort();
+
+            // Remove existing options except the first 'All Classes'
+            while (classSelect.options.length > 1) classSelect.remove(1);
+
+            classes.forEach(cls => {
+                const opt = document.createElement('option');
+                opt.value = cls;
+                opt.textContent = cls;
+                classSelect.appendChild(opt);
+            });
+        })();
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = 'login.html';
+        }
+
+        // Load data
+        const sessions = JSON.parse(localStorage.getItem('sessions')) || [];
+        const students = JSON.parse(localStorage.getItem('students')) || [];
+        const users = JSON.parse(localStorage.getItem('users')) || [];
+
+        // Set default date range (last 30 days)
+        const today = new Date();
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(today.getDate() - 30);
+        document.getElementById('dateFrom').value = thirtyDaysAgo.toISOString().split('T')[0];
+        document.getElementById('dateTo').value = today.toISOString().split('T')[0];
+
+        // Generate initial report
+        generateReport();
+
+        document.getElementById('reportForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            generateReport();
+        });
+
+        function generateReport() {
+            const reportType = document.getElementById('reportType').value;
+            const classFilter = document.getElementById('classFilter').value;
+            const dateFrom = document.getElementById('dateFrom').value;
+            const dateTo = document.getElementById('dateTo').value;
+
+            // Filter sessions based on criteria
+            let filteredSessions = sessions.filter(session => {
+                const sessionDate = new Date(session.date);
+                const fromDate = new Date(dateFrom);
+                const toDate = new Date(dateTo);
+                return sessionDate >= fromDate && sessionDate <= toDate;
+            });
+
+            if (classFilter) {
+                filteredSessions = filteredSessions.filter(session => session.class === classFilter);
+            }
+
+            // Update summary cards
+            document.getElementById('totalSessions').textContent = filteredSessions.length;
+
+            // Calculate average attendance
+            let totalAttendance = 0;
+            let totalRecords = 0;
+            filteredSessions.forEach(session => {
+                Object.values(session.attendance || {}).forEach(status => {
+                    totalRecords++;
+                    if (status === 'present') totalAttendance++;
+                });
+            });
+            const avg = totalRecords > 0 ? Math.round((totalAttendance / totalRecords) * 100) : 0;
+            document.getElementById('avgAttendance').textContent = avg + '%';
+
+            // Calculate defaulters
+            const studentAttendance = {};
+            filteredSessions.forEach(session => {
+                Object.entries(session.attendance || {}).forEach(([studentId, status]) => {
+                    if (!studentAttendance[studentId]) {
+                        studentAttendance[studentId] = { total: 0, present: 0 };
+                    }
+                    studentAttendance[studentId].total++;
+                    if (status === 'present') studentAttendance[studentId].present++;
+                });
+            });
+            const defaulters = Object.values(studentAttendance).filter(s => s.total > 0 && (s.present / s.total) < 0.75).length;
+            document.getElementById('defaulters').textContent = defaulters;
+
+            document.getElementById('totalStudents').textContent = Object.keys(studentAttendance).length;
+
+            // Generate table based on report type
+            generateTable(reportType, filteredSessions, studentAttendance);
+
+            // Update charts
+            updateCharts(filteredSessions, studentAttendance);
+        }
+
+        function generateTable(reportType, sessions, studentAttendance) {
+            const header = document.getElementById('tableHeader');
+            const tbody = document.getElementById('reportTableBody');
+
+            header.innerHTML = '';
+            tbody.innerHTML = '';
+
+            if (reportType === 'class') {
+                header.innerHTML = '<th>Class</th><th>Total Sessions</th><th>Avg Attendance</th><th>Present</th><th>Absent</th>';
+                
+                const classStats = {};
+                sessions.forEach(session => {
+                    if (!classStats[session.class]) {
+                        classStats[session.class] = { sessions: 0, present: 0, absent: 0 };
+                    }
+                    classStats[session.class].sessions++;
+                    Object.values(session.attendance || {}).forEach(status => {
+                        if (status === 'present') classStats[session.class].present++;
+                        else classStats[session.class].absent++;
+                    });
+                });
+
+                Object.entries(classStats).forEach(([className, stats]) => {
+                    const avg = stats.sessions > 0 ? Math.round(((stats.present) / (stats.present + stats.absent)) * 100) : 0;
+                    const row = tbody.insertRow();
+                    row.insertCell(0).textContent = className;
+                    row.insertCell(1).textContent = stats.sessions;
+                    row.insertCell(2).textContent = avg + '%';
+                    row.insertCell(3).textContent = stats.present;
+                    row.insertCell(4).textContent = stats.absent;
+                });
+
+            } else if (reportType === 'student') {
+                header.innerHTML = '<th>Student ID</th><th>Name</th><th>Class</th><th>Present</th><th>Absent</th><th>Attendance %</th>';
+                
+                Object.entries(studentAttendance).forEach(([studentId, stats]) => {
+                    const student = students.find(s => s.id == studentId);
+                    const percentage = stats.total > 0 ? Math.round((stats.present / stats.total) * 100) : 0;
+                    const row = tbody.insertRow();
+                    row.insertCell(0).textContent = studentId;
+                    row.insertCell(1).textContent = student ? student.name : 'Unknown';
+                    row.insertCell(2).textContent = student ? student.class : '-';
+                    row.insertCell(3).textContent = stats.present;
+                    row.insertCell(4).textContent = stats.total - stats.present;
+                    row.insertCell(5).textContent = percentage + '%';
+                });
+            }
+        }
+
+        function updateCharts(sessions, studentAttendance) {
+            // Distribution chart
+            const present = Object.values(studentAttendance).reduce((sum, s) => sum + s.present, 0);
+            const absent = Object.values(studentAttendance).reduce((sum, s) => sum + (s.total - s.present), 0);
+
+            const ctx1 = document.getElementById('distributionChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'pie',
+                data: {
+                    labels: ['Present', 'Absent'],
+                    datasets: [{
+                        data: [present, absent],
+                        backgroundColor: ['#28a745', '#dc3545']
+                    }]
+                }
+            });
+
+            // Trend chart (dummy data)
+            const ctx2 = document.getElementById('trendChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+                    datasets: [{
+                        label: 'Attendance %',
+                        data: [85, 88, 82, 90],
+                        borderColor: '#007bff',
+                        backgroundColor: 'rgba(0, 123, 255, 0.1)'
+                    }]
+                }
+            });
+        }
+
+        function exportReport() {
+            alert('Export functionality would generate PDF/Excel report with current filters');
+        }
+    </script>
+    <script>
+        (function(){
+            function doLogout(){
+                try{ if (window.auth && typeof auth.logout === 'function') return auth.logout(); }catch(e){}
+                localStorage.removeItem('currentUser'); window.location.href='index.html';
+            }
+            if (!window.logout) window.logout = doLogout;
+            document.querySelectorAll('a[onclick*="logout"]').forEach(el=> el.addEventListener('click', function(e){ e.preventDefault(); doLogout(); }));
+        })();
+        // Ensure standard classes are also available
+        (function(){
+            const sel = document.getElementById('classFilter');
+            if (sel && sel.options.length <= 1) {
+                // classes.js will populate when loaded; if not present, do local fill
+                const classes = ['BCA 1','BCA 2','MCA 1','MCA 2','BBA 1','BBA 2','BBA 3','MBA 1','MBA 2','DIT','BCOM','MCOM','BTECH','BSCIT','MTECH'];
+                classes.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; sel.appendChild(o); });
+            }
+        })();
+    </script>
+    <script src="classes.js"></script>
+</body>
+</html>
+<!-- Dashboard shortcut -->
+<a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>

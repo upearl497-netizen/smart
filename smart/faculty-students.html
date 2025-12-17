@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Faculty - Students</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="home.html">Attendance Tracker</a>
+    </div>
+    <a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>
+  </nav>
+
+  <div class="container mt-4">
+    <div class="card shadow">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h4>Students</h4>
+            <p class="text-muted">All students and attendance stats. Faculty-only view.</p>
+          </div>
+          <div>
+            <a href="attendance-calendar.html" class="btn btn-outline-primary me-2">Attendance Calendar</a>
+            <button class="btn btn-primary" id="btnAddStudent">Add Student</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-striped">
+            <thead><tr><th>Student ID</th><th>Name</th><th>Email</th><th>Class</th><th>Mobile</th><th>Gender</th><th>Total</th><th>Present</th><th>Rate</th></tr></thead>
+            <tbody id="studentsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Student Modal -->
+  <div class="modal" tabindex="-1" id="addStudentModal">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Add Student</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="addStudentForm">
+            <div class="mb-3"><label class="form-label">Full Name</label><input id="addName" class="form-control" required></div>
+            <div class="mb-3"><label class="form-label">Email</label><input id="addEmail" type="email" class="form-control"></div>
+            <div class="mb-3"><label class="form-label">Class</label><select id="addClass" class="form-select"></select></div>
+            <div class="mb-3"><label class="form-label">Mobile</label><input id="addMobile" class="form-control"></div>
+            <div class="mb-3"><label class="form-label">Gender</label><select id="addGender" class="form-select"><option value="">Select</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary" id="saveStudentBtn">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="utils.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    try { auth.requireAuth('faculty'); } catch(e) {}
+
+    async function loadStudents() {
+      const students = await (window.utils && typeof utils.getStudents === 'function' ? utils.getStudents() : (JSON.parse(localStorage.getItem('students')) || []));
+      const tbody = document.getElementById('studentsTableBody'); tbody.innerHTML = '';
+      for (const s of students) {
+        const stats = utils.getStudentAttendanceStats ? utils.getStudentAttendanceStats(s.id) : { total:0, present:0, rate:0 };
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${s.studentId||s.id}</td><td>${s.name}</td><td>${s.email||''}</td><td>${s.class||''}</td><td>${s.mobile||''}</td><td>${s.gender||''}</td><td>${stats.total}</td><td>${stats.present}</td><td>${stats.rate}%</td>`;
+        // add action cell for quick attendance
+        const actionTd = document.createElement('td');
+        actionTd.innerHTML = `<button class="btn btn-sm btn-success me-2" data-id="${s.id}" onclick="markPresentToday('${s.id}')">Present Today</button>`;
+        tr.appendChild(actionTd);
+        tbody.appendChild(tr);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async ()=>{
+      // populate class list via classes.js if available
+      const classSelect = document.getElementById('addClass');
+      if (classSelect && window.populateClassOptions) populateClassOptions(classSelect);
+      await loadStudents();
+
+      // modal handlers
+      const addModalEl = document.getElementById('addStudentModal');
+      const addModal = new bootstrap.Modal(addModalEl);
+      document.getElementById('btnAddStudent').addEventListener('click', ()=> addModal.show());
+      document.getElementById('saveStudentBtn').addEventListener('click', async ()=>{
+        const name = document.getElementById('addName').value.trim();
+        const email = document.getElementById('addEmail').value.trim();
+        const cls = document.getElementById('addClass').value;
+        const mobile = document.getElementById('addMobile').value.trim();
+        const gender = document.getElementById('addGender').value;
+        if (!name) { utils.showAlert('Please enter name','warning'); return; }
+        const students = JSON.parse(localStorage.getItem('students')) || [];
+        const id = Date.now();
+        const studentId = utils.generateStudentId ? utils.generateStudentId() : ('STU' + String(students.length + 1).padStart(3,'0'));
+        const newStudent = { id, studentId, name, email, class: cls, mobile, gender };
+        // Save via utils if available
+        if (window.utils && typeof utils.saveStudent === 'function') await utils.saveStudent(newStudent);
+        else { students.push(newStudent); localStorage.setItem('students', JSON.stringify(students)); }
+        utils.showAlert('Student added','success');
+        addModal.hide();
+        await loadStudents();
+      });
+    });
+
+    // mark a student present for today's session (create a session if none)
+    async function markPresentToday(studentId) {
+      const students = JSON.parse(localStorage.getItem('students')) || [];
+      const student = students.find(s=>String(s.id)===String(studentId));
+      if (!student) { utils.showAlert('Student not found','danger'); return; }
+      const today = new Date().toISOString().split('T')[0];
+      const sessions = JSON.parse(localStorage.getItem('sessions')) || [];
+      const currentUser = auth.getCurrentUser();
+      // find or create a manual session for today by this faculty
+      let session = sessions.find(s=>s.date===today && s.facultyId===currentUser.id && s.subject==='Manual (Quick)');
+      if (!session) {
+        session = { id: Date.now(), subject: 'Manual (Quick)', class: student.class || '', mode: 'offline', facultyId: currentUser.id, facultyName: currentUser.name, date: today, startTime:'', endTime:'', qrCode:`SESSION_${Date.now()}_QR`, attendance: {} };
+        sessions.push(session);
+      }
+      if (!session.attendance) session.attendance = {};
+      session.attendance[studentId] = 'present';
+      localStorage.setItem('sessions', JSON.stringify(sessions));
+      utils.showAlert(`Marked ${student.name} present for ${today}`,'success');
+      await loadStudents();
+    }
+  </script>
+</body>
+</html>

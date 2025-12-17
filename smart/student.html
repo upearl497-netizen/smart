@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Student Dashboard — Attendance</title>
+  <link rel="stylesheet" href="style-attendance.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="app-attendance.js" defer></script>
+</head>
+<body>
+  <nav class="navbar"><div class="container"><a class="navbar-brand" href="index.html">Attendance System</a></div></nav>
+  <div class="container">
+    <h2>Your Attendance</h2>
+    <div class="grid" style="margin-top:1rem">
+      <div>
+        <div class="card">
+          <h5 id="stuName">Student</h5>
+          <p class="small-muted" id="stuMeta"></p>
+          <div style="margin-top:1rem">
+            <canvas id="stuChart" height="200"></canvas>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:1rem">
+          <h5>Summary</h5>
+          <div id="summaryArea"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h5>Recent Sessions</h5>
+          <div id="recentList" style="margin-top:.5rem"></div>
+        </div>
+        <div class="card" style="margin-top:1rem">
+          <h6>Assistant</h6>
+          <p class="small-muted">Quick tips and reminders.</p>
+          <div id="assistantArea"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // identify student by query param email or pick first demo
+    function getCurrentStudent(){ const sList=AttendApp.getStudents(); return sList[0]; }
+    const student = getCurrentStudent(); if(!student) document.body.innerHTML='<div style="padding:2rem">No student data</div>';
+    document.getElementById('stuName').textContent = student.name;
+    document.getElementById('stuMeta').textContent = `${student.studentId||student.id} • ${student.class}`;
+
+    // build chart of last 7 days
+    const res = AttendApp.generateReport('weekly');
+    const srow = res.report.find(r=>r.studentId===student.studentId||r.studentId==student.id);
+    const labels = res.dates.map(d=>new Date(d).toLocaleDateString());
+    const data = res.dates.map(d=>{ const s=AttendApp.getSessions().find(ss=>ss.date===d); if(!s || !s.attendance) return null; const st = s.attendance[String(student.id)]; return st==='present'?1:0; });
+    const ctx = document.getElementById('stuChart').getContext('2d'); new Chart(ctx,{type:'bar',data:{labels,datasets:[{label:'Presence (1=present)',data,backgroundColor:'#6f42c1'}]},options:{scales:{y:{min:0,max:1}}}});
+
+    document.getElementById('summaryArea').innerHTML = `<p><strong>Attendance Rate:</strong> ${srow? srow.rate:0}%</p><p><strong>Total Sessions:</strong> ${srow? srow.total:0}</p>`;
+    if(srow && srow.rate < 75) { document.getElementById('assistantArea').innerHTML = '<div class="alert alert-warning">Your attendance is below 75%. Please contact faculty.</div>'; }
+
+    // recent sessions
+    const recent = AttendApp.getSessions().slice(-6).reverse(); const rdiv=document.getElementById('recentList'); recent.forEach(s=>{ const d=document.createElement('div'); const status = s.attendance && s.attendance[String(student.id)]? s.attendance[String(student.id)]: 'absent'; d.className='card mb-1'; d.innerHTML=`<div style="padding:.6rem"><strong>${s.subject||'Session'}</strong><div class="small-muted">${s.date} — ${s.class||''} — ${status}</div></div>`; rdiv.appendChild(d); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Assistant</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="home.html">Attendance Tracker</a>
+        </div>
+        <a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="card shadow">
+            <div class="card-body">
+                <h4>Assistant</h4>
+                <p class="text-muted">Ask quick questions about attendance, reports, or how to use the system.</p>
+                <div id="assistantWindow" style="height:50vh;overflow:auto;background:#f8f9fa;padding:12px;border-radius:6px"></div>
+
+                <div class="mt-3 mb-2">
+                    <label class="form-label">AI Settings (optional)</label>
+                    <div class="input-group">
+                        <input id="apiKeyInput" type="password" class="form-control" placeholder="Paste OpenAI API key (sk-...) to enable live AI" aria-label="API Key">
+                        <button id="saveApiKey" class="btn btn-outline-secondary">Save</button>
+                        <button id="clearApiKey" class="btn btn-outline-danger">Clear</button>
+                    </div>
+                    <small class="text-muted">Storing the key in browser localStorage enables direct calls from this page. Use at your own risk.</small>
+                </div>
+
+                <form id="assistantForm" class="mt-2 d-flex">
+                    <input id="assistantInput" class="form-control me-2" placeholder="Ask something like: How do I check my attendance?">
+                    <button class="btn btn-primary">Ask</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function assistantReply(query) {
+            const q = (query || '').toLowerCase();
+            if (!q) return "I'm here to help — ask me about attendance, reports, or site usage.";
+            if (q.includes('attendance')) return "To check attendance: login, go to Dashboard → Attendance or use the Reports page. If your instructor uses QR sessions, scan the session QR during class.";
+            if (q.includes('report')) return "Reports are posted by faculty. Visit the Reports page to view items for your student ID or class.";
+            if (q.includes('chat') || q.includes('message')) return "Use the Student Chat page to message your faculty directly. Keep messages polite and include your Student ID for clarity.";
+            if (q.includes('qr')) return "Your unique QR is generated at registration and stored with your student profile. View it on your Student Dashboard to share with faculty for scanning.";
+            return "I can help with attendance, reports, chats, and QR info. If you need a human reply, use the Student Chat to contact faculty.";
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const win = document.getElementById('assistantWindow');
+            const form = document.getElementById('assistantForm');
+            const apiKeyInput = document.getElementById('apiKeyInput');
+            const saveBtn = document.getElementById('saveApiKey');
+            const clearBtn = document.getElementById('clearApiKey');
+
+            // load stored key
+            const storedKey = localStorage.getItem('assistant_api_key') || '';
+            if (storedKey) apiKeyInput.value = storedKey;
+
+            saveBtn.addEventListener('click', (e) => { e.preventDefault(); localStorage.setItem('assistant_api_key', apiKeyInput.value.trim()); alert('API key saved (in browser).'); });
+            clearBtn.addEventListener('click', (e) => { e.preventDefault(); localStorage.removeItem('assistant_api_key'); apiKeyInput.value=''; alert('API key cleared.'); });
+
+            async function askAI(query) {
+                const key = localStorage.getItem('assistant_api_key');
+                if (!key) return null;
+
+                try {
+                    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+                        body: JSON.stringify({ model: 'gpt-3.5-turbo', messages: [{ role: 'user', content: query }], max_tokens: 600 })
+                    });
+                    if (!resp.ok) {
+                        console.error('AI API error', resp.statusText);
+                        return null;
+                    }
+                    const data = await resp.json();
+                    const msg = data?.choices?.[0]?.message?.content || null;
+                    return msg;
+                } catch (err) {
+                    console.error('AI request failed', err);
+                    return null;
+                }
+            }
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('assistantInput');
+                const q = input.value.trim();
+                if (!q) return;
+                const userDiv = document.createElement('div');
+                userDiv.className = 'mb-2 text-end';
+                userDiv.innerHTML = `<div class="d-inline-block bg-primary text-white p-2 rounded">${q}</div>`;
+                win.appendChild(userDiv);
+                // prefer live AI if key present, else fall back to rule-based reply
+                const live = localStorage.getItem('assistant_api_key');
+                if (live) {
+                    const loading = document.createElement('div'); loading.className='mb-2 text-start'; loading.innerHTML = `<div class="d-inline-block bg-light p-2 rounded">Thinking...</div>`; win.appendChild(loading);
+                    const aiResp = await askAI(q);
+                    loading.remove();
+                    const botDiv = document.createElement('div');
+                    botDiv.className = 'mb-3 text-start';
+                    botDiv.innerHTML = `<div class="d-inline-block bg-light p-2 rounded">${aiResp ? aiResp.replace(/\n/g,'<br/>') : assistantReply(q)}</div>`;
+                    win.appendChild(botDiv);
+                } else {
+                    const reply = assistantReply(q);
+                    const botDiv = document.createElement('div');
+                    botDiv.className = 'mb-3 text-start';
+                    botDiv.innerHTML = `<div class="d-inline-block bg-light p-2 rounded">${reply}</div>`;
+                    win.appendChild(botDiv);
+                }
+                input.value = '';
+                win.scrollTop = win.scrollHeight;
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark Attendance - Attendance Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        #video { width: 100%; max-width: 400px; }
+        #canvas { display: none; }
+        .scanner-container { text-align: center; margin: 20px 0; }
+        .attendance-list { max-height: 400px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <!-- Navigation Header -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">Attendance Tracker</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" href="faculty-dashboard.html">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="attendance-marking.html">Mark Attendance</a></li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h1 class="mb-4">Mark Attendance</h1>
+
+        <!-- Session Info -->
+        <div class="card mb-4" id="sessionInfo">
+            <div class="card-body">
+                <h5>Current Session</h5>
+                <p><strong>Subject:</strong> <span id="sessionSubject">-</span></p>
+                <p><strong>Class:</strong> <span id="sessionClass">-</span></p>
+                <p><strong>Mode:</strong> <span id="sessionMode">-</span></p>
+                <p><strong>Date:</strong> <span id="sessionDate">-</span></p>
+            </div>
+        </div>
+
+        <!-- Chatbot -->
+        <div class="card mb-4">
+            <div class="card-header">Chatbot Assistant</div>
+            <div class="card-body">
+                <div id="chatWindow" style="height:240px;overflow:auto;border:1px solid #e9ecef;padding:12px;border-radius:6px;background:#fff"></div>
+                <div class="input-group mt-3">
+                    <input id="chatInput" class="form-control" placeholder="Ask about attendance, e.g. 'who has low attendance'">
+                    <button id="sendChat" class="btn btn-primary">Send</button>
+                </div>
+                <div class="form-text mt-2">Tip: This is a simple assistant. You can provide an OpenAI API key in settings for advanced replies.</div>
+            </div>
+        </div>
+
+        <!-- Manual Entry -->
+        <div class="card mb-4">
+            <div class="card-header">Manual Attendance Entry</div>
+            <div class="card-body">
+                <form id="manualForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label for="studentId" class="form-label">Student ID</label>
+                            <input type="text" class="form-control" id="studentId" placeholder="Enter Student ID or STUxxx" required>
+                            <div class="mt-2">
+                                <small><strong>Name:</strong> <span id="studentNameAuto">-</span></small><br>
+                                <small><strong>Class:</strong> <span id="studentClassAuto">-</span></small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">&nbsp;</label>
+                            <button type="submit" class="btn btn-success w-100">Mark Present</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Attendance List -->
+        <div class="card">
+            <div class="card-header">Today's Attendance</div>
+            <div class="card-body">
+                <div class="attendance-list">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Student ID</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendanceTable">
+                            <!-- Dynamic content -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="auth.js"></script>
+    <script src="attendance.js"></script>
+    <script src="utils.js"></script>
+    <script src="classes.js"></script>
+    <script>
+        // Ensure user is faculty
+        auth.requireAuth('faculty');
+
+        // Auto-fill student info when entering Student ID
+        const studentIdInput = document.getElementById('studentId');
+        const studentNameAuto = document.getElementById('studentNameAuto');
+        const studentClassAuto = document.getElementById('studentClassAuto');
+
+        function lookupAndFillStudent(idOrCode) {
+            const students = JSON.parse(localStorage.getItem('students')) || [];
+            if (!idOrCode) {
+                if (studentNameAuto) studentNameAuto.textContent = '-';
+                if (studentClassAuto) studentClassAuto.textContent = '-';
+                return null;
+            }
+            const s = students.find(st => st.studentId == idOrCode || String(st.id) == idOrCode || st.email == idOrCode);
+            if (s) {
+                if (studentNameAuto) studentNameAuto.textContent = s.name || '-';
+                if (studentClassAuto) studentClassAuto.textContent = s.class || '-';
+                return s;
+            } else {
+                if (studentNameAuto) studentNameAuto.textContent = 'Not found';
+                if (studentClassAuto) studentClassAuto.textContent = '-';
+                return null;
+            }
+        }
+
+        if (studentIdInput) {
+            studentIdInput.addEventListener('input', (e) => {
+                lookupAndFillStudent(e.target.value.trim());
+            });
+            // fill if prepopulated
+            lookupAndFillStudent(studentIdInput.value.trim());
+        }
+
+        // Manual attendance form
+        document.getElementById('manualForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const studentId = document.getElementById('studentId').value.trim();
+            if (studentId) {
+                const sessions = JSON.parse(localStorage.getItem('sessions')) || [];
+                const currentUser = auth.getCurrentUser();
+                const today = new Date().toISOString().split('T')[0];
+                const activeSession = sessions.find(s =>
+                    s.facultyId === currentUser.id &&
+                    s.date === today &&
+                    s.status !== 'completed'
+                );
+
+                if (activeSession) {
+                    if (!activeSession.attendance) activeSession.attendance = {};
+                    activeSession.attendance[studentId] = 'present';
+                    localStorage.setItem('sessions', JSON.stringify(sessions));
+                    attendanceManager.loadAttendanceData();
+                    utils.showAlert('Manual attendance marked successfully!', 'success');
+                    document.getElementById('studentId').value = '';
+                } else {
+                    utils.showAlert('No active session found for today', 'warning');
+                }
+            }
+        });
+
+        // Chatbot logic
+        const chatWindow = document.getElementById('chatWindow');
+        const chatInput = document.getElementById('chatInput');
+        const sendChat = document.getElementById('sendChat');
+
+        function appendMessage(who, text){
+            const el = document.createElement('div');
+            el.innerHTML = `<strong>${who}:</strong> ${text}`;
+            el.style.marginBottom = '8px';
+            chatWindow.appendChild(el);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        async function getBotReply(msg){
+            msg = msg.toLowerCase();
+            // simple intents
+            if (msg.includes('low') || msg.includes('below')){
+                const students = await (utils.getStudents ? utils.getStudents() : (JSON.parse(localStorage.getItem('students'))||[]));
+                const low = students.filter(s=>{ const st = utils.getStudentAttendanceStats ? utils.getStudentAttendanceStats(s.id) : { rate:0 }; return st.rate < 75; });
+                if (!low.length) return 'No students are below 75% attendance.';
+                return 'Low attendance: ' + low.map(l=>`${l.name} (${utils.getStudentAttendanceStats(l.id).rate}%)`).join(', ');
+            }
+            if (msg.includes('report') || msg.includes('weekly') || msg.includes('monthly') || msg.includes('daily')){
+                return 'Open the Attendance Calendar to view daily/weekly/monthly trends.';
+            }
+            if (msg.includes('help') || msg.includes('how')){
+                return 'You can ask: "who has low attendance", "attendance for <student name>", or "show weekly report".';
+            }
+            // try student lookup
+            const students = await (utils.getStudents ? utils.getStudents() : (JSON.parse(localStorage.getItem('students'))||[]));
+            const found = students.find(s => s.name && s.name.toLowerCase().includes(msg) || s.studentId && s.studentId.toLowerCase()===msg);
+            if (found){ const stats = utils.getStudentAttendanceStats ? utils.getStudentAttendanceStats(found.id) : { rate:0 }; return `${found.name}: ${stats.present}/${stats.total} present (${stats.rate}%)`; }
+            return "I don't understand that yet. Try 'who has low attendance' or 'help'.";
+        }
+
+        sendChat.addEventListener('click', async ()=>{
+            const msg = chatInput.value.trim(); if (!msg) return; appendMessage('You', msg); chatInput.value = '';
+            appendMessage('Bot', '...');
+            const reply = await getBotReply(msg);
+            // replace last bot '...' message
+            chatWindow.lastChild.remove();
+            appendMessage('Bot', reply);
+        });
+        chatInput.addEventListener('keydown', (e)=>{ if (e.key==='Enter'){ e.preventDefault(); sendChat.click(); } });
+    </script>
+    <script>
+        (function(){
+            function doLogout(){
+                try{ if (window.auth && typeof auth.logout === 'function') return auth.logout(); }catch(e){}
+                localStorage.removeItem('currentUser'); window.location.href='index.html';
+            }
+            if (!window.logout) window.logout = doLogout;
+            document.querySelectorAll('a[onclick*="logout"]').forEach(el=> el.addEventListener('click', function(e){ e.preventDefault(); doLogout(); }));
+        })();
+    </script>
+</body>
+</html>
+<!-- Dashboard shortcut -->
+<a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>

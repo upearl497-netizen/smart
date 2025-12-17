@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Settings — Attendance</title>
+  <link rel="stylesheet" href="style-attendance.css">
+  <script src="app-attendance.js" defer></script>
+</head>
+<body>
+  <nav class="navbar"><div class="container"><a class="navbar-brand" href="index.html">Attendance System</a></div></nav>
+  <div class="container">
+    <h2>Settings</h2>
+    <div class="card" style="max-width:760px">
+      <h5>Edit Student Information</h5>
+      <p class="small-muted">Select a student and update name or email.</p>
+      <div style="display:flex;gap:.5rem;margin-top:.75rem">
+        <select id="selStudent" style="flex:1;padding:.5rem;border-radius:8px;border:1px solid #e7e9f2"></select>
+        <button id="loadBtn" class="btn-primary">Load</button>
+      </div>
+      <form id="editForm" style="margin-top:1rem;display:none;gap:.5rem">
+        <input id="editName" placeholder="Name" class="input-anim" style="width:100%;padding:.6rem;border-radius:8px;border:1px solid #e7e9f2">
+        <input id="editEmail" placeholder="Email" class="input-anim" style="width:100%;padding:.6rem;border-radius:8px;border:1px solid #e7e9f2">
+        <div style="display:flex;gap:.5rem"><button id="saveBtn" class="btn-primary">Save</button><button id="delBtn" class="btn-primary" style="background:#d9534f">Delete</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function loadList(){ const sel=document.getElementById('selStudent'); sel.innerHTML=''; AttendApp.getStudents().forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=`${s.studentId||s.id} — ${s.name}`; sel.appendChild(o); }); }
+    document.getElementById('loadBtn').addEventListener('click', ()=>{ const id=document.getElementById('selStudent').value; const s = AttendApp.getStudents().find(x=>String(x.id)===String(id)); if(!s) return; document.getElementById('editForm').style.display='block'; document.getElementById('editName').value=s.name; document.getElementById('editEmail').value=s.email; document.getElementById('saveBtn').onclick=(e)=>{ e.preventDefault(); s.name=document.getElementById('editName').value; s.email=document.getElementById('editEmail').value; const arr=AttendApp.getStudents(); const idx=arr.findIndex(x=>x.id===s.id); arr[idx]=s; AttendApp.saveStudents(arr); alert('Saved'); loadList(); };
+    document.getElementById('delBtn').onclick=(e)=>{ e.preventDefault(); if(!confirm('Delete student?')) return; const id=document.getElementById('selStudent').value; const arr=AttendApp.getStudents().filter(x=>String(x.id)!==String(id)); AttendApp.saveStudents(arr); alert('Deleted'); loadList(); document.getElementById('editForm').style.display='none'; };
+    loadList();
+  </script>
+</body>
+</html>

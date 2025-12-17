@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - Attendance Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .qr-container { text-align: center; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <!-- Navigation Header -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">Attendance Tracker</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link active" href="student-dashboard.html">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="reports.html">My Reports</a></li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h1 class="mb-4">Student Dashboard</h1>
+
+        <!-- Student Info -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5>Student Information</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Name:</strong> <span id="studentName">-</span></p>
+                        <p><strong>Email:</strong> <span id="studentEmail">-</span></p>
+                        <p><strong>Class:</strong> <span id="studentClass">-</span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Gender:</strong> <span id="studentGender">-</span></p>
+                        <p><strong>Mobile:</strong> <span id="studentMobile">-</span></p>
+                        <p><strong>Student ID:</strong> <span id="studentId">-</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- QR Code for Attendance -->
+        <div class="card mb-4">
+            <div class="card-header">My QR Code</div>
+            <div class="card-body">
+                <div class="qr-container">
+                    <div id="studentQR"></div>
+                </div>
+                <p class="text-center text-muted">Use this QR code to mark your attendance in class sessions</p>
+            </div>
+        </div>
+
+        <!-- Attendance Overview -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card text-white bg-success">
+                    <div class="card-body">
+                        <h5 class="card-title">Present</h5>
+                        <h2 id="presentCount">0</h2>
+                        <p>This month</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-danger">
+                    <div class="card-body">
+                        <h5 class="card-title">Absent</h5>
+                        <h2 id="absentCount">0</h2>
+                        <p>This month</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-info">
+                    <div class="card-body">
+                        <h5 class="card-title">Attendance Rate</h5>
+                        <h2 id="attendanceRate">0%</h2>
+                        <p>This month</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Attendance Chart -->
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">Monthly Attendance Trend</div>
+                    <div class="card-body">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">Quick Stats</div>
+                    <div class="card-body">
+                        <p><strong>Total Sessions:</strong> <span id="totalSessions">0</span></p>
+                        <p><strong>Consecutive Attendance:</strong> <span id="consecutiveDays">0</span> days</p>
+                        <p><strong>Best Subject:</strong> <span id="bestSubject">-</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Attendance -->
+        <div class="card">
+            <div class="card-header">Recent Attendance Records</div>
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Subject</th>
+                            <th>Class</th>
+                            <th>Mode</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendanceTable">
+                        <!-- Dynamic content -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Check if student is logged in
+        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        if (!currentUser || currentUser.role !== 'student') {
+            window.location.href = 'login.html';
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = 'login.html';
+        }
+
+        // Load student data
+        const students = JSON.parse(localStorage.getItem('students')) || [];
+        // currentUser.studentId is the generated code like 'STU001'; students store that in `studentId`.
+        const student = students.find(s => (s.studentId && s.studentId == currentUser.studentId) || s.id == currentUser.id || s.email == currentUser.email);
+
+        if (!student) {
+            alert('Student data not found!');
+            logout();
+            return;
+        }
+
+        // Update student info
+        document.getElementById('studentName').textContent = student.name;
+        document.getElementById('studentEmail').textContent = student.email;
+        document.getElementById('studentClass').textContent = student.class;
+        document.getElementById('studentGender').textContent = student.gender;
+        document.getElementById('studentMobile').textContent = student.mobile;
+        document.getElementById('studentId').textContent = student.id;
+
+        // Generate QR code
+        const qrData = JSON.stringify({
+            studentId: student.id,
+            name: student.name,
+            class: student.class
+        });
+
+        const qrContainer = document.getElementById('studentQR');
+        QRCode.toCanvas(qrContainer, qrData, { width: 200 }, function (error) {
+            if (error) console.error(error);
+        });
+
+        // Load attendance data
+        const sessions = JSON.parse(localStorage.getItem('sessions')) || [];
+        const studentSessions = sessions.filter(session => session.attendance && session.attendance[student.id]);
+
+        // Calculate monthly stats (current month)
+        const currentMonth = new Date().getMonth();
+        const currentYear = new Date().getFullYear();
+        const monthlySessions = studentSessions.filter(session => {
+            const sessionDate = new Date(session.date);
+            return sessionDate.getMonth() === currentMonth && sessionDate.getFullYear() === currentYear;
+        });
+
+        let presentCount = 0;
+        let absentCount = 0;
+        monthlySessions.forEach(session => {
+            if (session.attendance[student.id] === 'present') presentCount++;
+            else absentCount++;
+        });
+
+        const totalMonthly = presentCount + absentCount;
+        const attendanceRate = totalMonthly > 0 ? Math.round((presentCount / totalMonthly) * 100) : 0;
+
+        document.getElementById('presentCount').textContent = presentCount;
+        document.getElementById('absentCount').textContent = absentCount;
+        document.getElementById('attendanceRate').textContent = attendanceRate + '%';
+        document.getElementById('totalSessions').textContent = studentSessions.length;
+
+        // Calculate consecutive days
+        let consecutiveDays = 0;
+        const sortedSessions = [...studentSessions].sort((a, b) => new Date(b.date) - new Date(a.date));
+        for (let session of sortedSessions) {
+            if (session.attendance[student.id] === 'present') {
+                consecutiveDays++;
+            } else {
+                break;
+            }
+        }
+        document.getElementById('consecutiveDays').textContent = consecutiveDays;
+
+        // Calculate best subject
+        const subjectStats = {};
+        studentSessions.forEach(session => {
+            if (!subjectStats[session.subject]) {
+                subjectStats[session.subject] = { total: 0, present: 0 };
+            }
+            subjectStats[session.subject].total++;
+            if (session.attendance[student.id] === 'present') {
+                subjectStats[session.subject].present++;
+            }
+        });
+
+        let bestSubject = '-';
+        let bestRate = 0;
+        Object.entries(subjectStats).forEach(([subject, stats]) => {
+            const rate = stats.total > 0 ? (stats.present / stats.total) * 100 : 0;
+            if (rate > bestRate) {
+                bestRate = rate;
+                bestSubject = subject;
+            }
+        });
+        document.getElementById('bestSubject').textContent = bestSubject;
+
+        // Populate attendance table
+        const tbody = document.getElementById('attendanceTable');
+        studentSessions.slice(-10).reverse().forEach(session => {
+            const row = tbody.insertRow();
+            row.insertCell(0).textContent = session.date;
+            row.insertCell(1).textContent = session.subject;
+            row.insertCell(2).textContent = session.class;
+            row.insertCell(3).textContent = session.mode;
+            row.insertCell(4).textContent = session.attendance[student.id];
+        });
+
+        // Attendance chart (last 7 days)
+        const last7Days = [];
+        for (let i = 6; i >= 0; i--) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+            last7Days.push(date.toISOString().split('T')[0]);
+        }
+
+        const chartData = last7Days.map(date => {
+            const session = studentSessions.find(s => s.date === date);
+            if (session && session.attendance[student.id] === 'present') return 1;
+            if (session && session.attendance[student.id] === 'absent') return 0;
+            return null; // No session
+        });
+
+        const ctx = document.getElementById('attendanceChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: last7Days.map(date => new Date(date).toLocaleDateString()),
+                datasets: [{
+                    label: 'Attendance (1=Present, 0=Absent)',
+                    data: chartData,
+                    borderColor: '#007bff',
+                    backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                    spanGaps: false
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 1,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+<!-- Dashboard shortcut -->
+<a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>

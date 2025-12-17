@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Attendance Calendar</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>body{background:#f8f9fa;font-family:Inter,system-ui,Segoe UI,Roboto} .card{margin-top:1rem}</style>
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="index.html">Attendance Tracker</a>
+      <div><a class="btn btn-sm btn-light" href="faculty-students.html">Back to Students</a></div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex gap-3 align-items-center">
+          <h4 class="m-0">Attendance Calendar & Analytics</h4>
+          <select id="viewSelect" class="form-select w-auto">
+            <option value="daily">Daily (last 14 days)</option>
+            <option value="weekly">Weekly (last 12 weeks)</option>
+            <option value="monthly">Monthly (last 6 months)</option>
+          </select>
+        </div>
+        <canvas id="attendanceChart" style="max-height:360px;margin-top:1rem"></canvas>
+        <div id="alerts" style="margin-top:1rem"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="utils.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    auth.requireAuth && auth.requireAuth('faculty');
+
+    const ctx = document.getElementById('attendanceChart').getContext('2d');
+    let chart = null;
+
+    function formatDateLabel(d){ return new Date(d).toLocaleDateString(); }
+
+    async function loadSessions(){
+      const sessions = await (window.utils && typeof utils.getSessions === 'function' ? utils.getSessions() : (JSON.parse(localStorage.getItem('sessions'))||[]));
+      return sessions;
+    }
+
+    function aggregateDaily(sessions, days=14){
+      const today = new Date();
+      const labels = [];
+      const values = [];
+      for (let i=days-1;i>=0;i--){
+        const d = new Date(today); d.setDate(today.getDate()-i);
+        const key = d.toISOString().split('T')[0];
+        labels.push(key);
+        const daySessions = sessions.filter(s=>s.date===key);
+        let present=0, total=0;
+        daySessions.forEach(s=>{ const attendance = s.attendance||{}; Object.values(attendance).forEach(st=>{ total++; if (st==='present') present++; }) });
+        const pct = total>0? Math.round((present/total)*100):0;
+        values.push(pct);
+      }
+      return { labels, values };
+    }
+
+    function aggregateWeekly(sessions, weeks=12){
+      const labels=[]; const values=[];
+      const now = new Date();
+      for (let w=weeks-1;w>=0;w--){
+        const end = new Date(now); end.setDate(now.getDate() - (w*7));
+        const start = new Date(end); start.setDate(end.getDate()-6);
+        const key = start.toISOString().split('T')[0] + '→' + end.toISOString().split('T')[0];
+        labels.push(key);
+        let present=0,total=0;
+        sessions.forEach(s=>{ if (s.date>=start.toISOString().split('T')[0] && s.date<=end.toISOString().split('T')[0]){ Object.values(s.attendance||{}).forEach(st=>{ total++; if (st==='present') present++; }) } });
+        values.push(total>0?Math.round((present/total)*100):0);
+      }
+      return { labels, values };
+    }
+
+    function aggregateMonthly(sessions, months=6){
+      const labels=[]; const values=[];
+      const now = new Date();
+      for (let m=months-1;m>=0;m--){
+        const d = new Date(now.getFullYear(), now.getMonth()-m, 1);
+        const y = d.getFullYear(); const mm = d.getMonth()+1;
+        const key = y+'-'+String(mm).padStart(2,'0');
+        labels.push(key);
+        let present=0,total=0;
+        sessions.forEach(s=>{ if (s.date && s.date.startsWith(key)) Object.values(s.attendance||{}).forEach(st=>{ total++; if (st==='present') present++; }) });
+        values.push(total>0?Math.round((present/total)*100):0);
+      }
+      return { labels, values };
+    }
+
+    async function renderView(){
+      const sessions = await loadSessions();
+      const view = document.getElementById('viewSelect').value;
+      let agg;
+      if (view==='daily') agg = aggregateDaily(sessions,14);
+      else if (view==='weekly') agg = aggregateWeekly(sessions,12);
+      else agg = aggregateMonthly(sessions,6);
+
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: agg.labels, datasets: [{ label: 'Attendance %', data: agg.values, backgroundColor: 'rgba(54,162,235,0.6)' }] },
+        options: { scales: { y: { beginAtZero:true, max:100 } } }
+      });
+
+      // show alerts: students with low attendance (below 75%) across all sessions
+      const alertsDiv = document.getElementById('alerts'); alertsDiv.innerHTML='';
+      const students = await (utils.getStudents ? utils.getStudents() : (JSON.parse(localStorage.getItem('students'))||[]));
+      const low = [];
+      students.forEach(st=>{
+        const stats = utils.getStudentAttendanceStats ? utils.getStudentAttendanceStats(st.id) : { rate:0 };
+        if (stats.rate < 75) low.push({ name: st.name, rate: stats.rate });
+      });
+      if (low.length){
+        const card = document.createElement('div'); card.className='alert alert-warning';
+        card.innerHTML = `<strong>Low attendance:</strong> ${low.map(l=>`${l.name} (${l.rate}%)`).join(', ')}`;
+        alertsDiv.appendChild(card);
+      }
+    }
+
+    document.getElementById('viewSelect').addEventListener('change', renderView);
+    renderView();
+  </script>
+</body>
+</html>

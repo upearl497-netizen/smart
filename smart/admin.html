@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin — Attendance System</title>
+  <link rel="stylesheet" href="style-attendance.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="app-attendance.js" defer></script>
+  <style>.actions{display:flex;gap:.5rem}</style>
+</head>
+<body>
+  <nav class="navbar"><div class="container"><a class="navbar-brand" href="index.html">Attendance System</a></div></nav>
+  <div class="container">
+    <h2>Admin - Attendance Control</h2>
+    <div class="grid" style="margin-top:1rem">
+      <div>
+        <div class="card">
+          <h5>Mark Attendance</h5>
+          <p class="small-muted">Toggle present/absent for today or simulate QR scans.</p>
+          <div style="margin-top:.8rem">
+            <button id="markTodayBtn" class="btn-primary">Mark Today's Attendance</button>
+            <button id="simulateQR" class="btn-primary" style="background:var(--accent)">Simulate QR Scan</button>
+          </div>
+          <div style="margin-top:1rem;overflow:auto;max-height:360px">
+            <table id="studentsTable">
+              <thead><tr><th></th><th>Student</th><th>Class</th><th>Today</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:1rem">
+          <h5>Reports</h5>
+          <div style="display:flex;gap:.5rem;margin-top:.5rem">
+            <button id="dailyBtn" class="btn-primary">Daily</button>
+            <button id="weeklyBtn" class="btn-primary">Weekly</button>
+            <button id="monthlyBtn" class="btn-primary">Monthly</button>
+            <button id="csvBtn" class="btn-primary" style="background:#222">Export CSV</button>
+          </div>
+          <div class="chart-card" style="margin-top:1rem">
+            <canvas id="reportChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h5>Alerts</h5>
+          <div id="alertsArea" style="margin-top:.5rem"></div>
+        </div>
+
+        <div class="card" style="margin-top:1rem">
+          <h5>Quick Links</h5>
+          <div class="actions" style="margin-top:.5rem">
+            <a class="btn-primary" href="faculty-students.html">Students Table</a>
+            <a class="btn-primary" href="faculty-add-students.html">Add Students</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // UI wiring
+    const tbody = document.querySelector('#studentsTable tbody');
+    function loadStudents(){ const students = AttendApp.getStudents(); tbody.innerHTML=''; students.forEach(s=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td><input type="checkbox" data-id="${s.id}"></td><td>${s.name}</td><td>${s.class||''}</td><td class="td-today"></td>`; tbody.appendChild(tr); }); }
+
+    function markToday(){ const date=new Date().toISOString().split('T')[0]; const checks = document.querySelectorAll('#studentsTable tbody input[type=checkbox]'); checks.forEach(cb=>{ const id=cb.dataset.id; AttendApp.markAttendance(id,date,cb.checked); if(cb.checked) cb.closest('tr').classList.add('marked'); setTimeout(()=>cb.closest('tr').classList.remove('marked'),900); }); showToast('Attendance saved'); refreshAlerts(); }
+
+    document.getElementById('markTodayBtn').addEventListener('click', markToday);
+    document.getElementById('simulateQR').addEventListener('click', ()=>{ const students=AttendApp.getStudents(); const s=students[Math.floor(Math.random()*students.length)]; AttendApp.markAttendance(s.id,new Date().toISOString().split('T')[0],true); showToast('Simulated QR: marked ' + s.name); refreshAlerts(); });
+
+    function showToast(msg){ const div=document.createElement('div'); div.className='toast card fade-in'; div.innerHTML=`<div style="padding:.6rem .9rem">${msg}</div>`; document.body.appendChild(div); setTimeout(()=>div.remove(),2500); }
+
+    // Reports
+    let currentPeriod='weekly';
+    const ctx=document.getElementById('reportChart').getContext('2d'); window._rchart=null;
+    function drawReport(period){ const res=AttendApp.generateReport(period); const labels=res.dates.map(d=>new Date(d).toLocaleDateString()); const data=res.report.map(r=>r.rate); if(!window._rchart) window._rchart=new Chart(ctx,{type:'line',data:{labels, datasets:[{label:'Attendance %',data, borderColor:'#5162d5', backgroundColor:'rgba(81,98,213,.09)', fill:true}]}, options:{responsive:true,scales:{y:{min:0,max:100}}}}); else { window._rchart.data.labels=labels; window._rchart.data.datasets[0].data=data; window._rchart.update(); } }
+    document.getElementById('dailyBtn').onclick=()=>{currentPeriod='daily'; drawReport('daily')};
+    document.getElementById('weeklyBtn').onclick=()=>{currentPeriod='weekly'; drawReport('weekly')};
+    document.getElementById('monthlyBtn').onclick=()=>{currentPeriod='monthly'; drawReport('monthly')};
+    document.getElementById('csvBtn').onclick=()=>{ const res=AttendApp.generateReport(currentPeriod); AttendApp.exportCSV(res.report,'attendance_'+currentPeriod+'.csv'); };
+
+    function refreshAlerts(){ const lows=AttendApp.checkLowAttendance(75); const area=document.getElementById('alertsArea'); area.innerHTML=''; if(lows.length===0){ area.innerHTML='<div class="small-muted">No low attendance</div>'; return; } lows.forEach(s=>{ const div=document.createElement('div'); div.className='card mb-2 low-att'; div.innerHTML=`<div style="padding:.6rem"><strong>${s.name}</strong><div class="small-muted">${s.studentId||s.id} — ${s.class} — ${s.rate}%</div></div>`; area.appendChild(div); }); }
+
+    // load
+    loadStudents(); drawReport('weekly'); refreshAlerts();
+  </script>
+</body>
+</html>

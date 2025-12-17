@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Faculty Dashboard — Professional</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background:#f4f6f9; }
+    .stat-card { border-left: 4px solid transparent; }
+    .low-att { background:#fff3cd; }
+    .active-badge { font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="home.html">Attendance Tracker</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="faculty-dashboard.html">Classic</a></li>
+          <li class="nav-item"><a class="nav-link active" href="#">Professional</a></li>
+          <li class="nav-item"><a class="nav-link" href="faculty-add-report.html">Add Report</a></li>
+          <li class="nav-item"><a class="nav-link" href="student-chat.html">Chat</a></li>
+          <li class="nav-item"><a class="nav-link" href="assistant.html">Assistant</a></li>
+        </ul>
+      </div>
+    </div>
+    <a href="dashboard.html" class="btn btn-primary" style="position:fixed;bottom:20px;right:20px;z-index:9999;border-radius:50px;padding:10px 14px;">Dashboard</a>
+  </nav>
+
+  <div class="container mt-4">
+    <div class="row g-3">
+      <div class="col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <div class="d-flex align-items-center justify-content-between">
+              <h4 class="mb-0">Real-time Session Control</h4>
+              <div>
+                <span id="activeSessionBadge" class="badge bg-secondary active-badge">No Active Session</span>
+              </div>
+            </div>
+
+            <form id="profSessionForm" class="row g-2 mt-3">
+              <div class="col-md-4"><input id="psubject" class="form-control" placeholder="Subject" required></div>
+              <div class="col-md-3"><select id="pclass" class="form-select" required></select></div>
+              <div class="col-md-2"><select id="pmode" class="form-select"><option value="offline">Offline</option><option value="hybrid">Hybrid</option><option value="online">Online</option></select></div>
+              <div class="col-md-3 d-flex"><button class="btn btn-success w-100" id="startSessionBtn">Start Session</button></div>
+            </form>
+
+            <div id="professionalQrCard" class="mt-4" style="display:none;">
+              <div class="row">
+                <div class="col-md-5 text-center">
+                  <div id="qrcode" style="display:inline-block;padding:12px;background:#fff;border-radius:8px;"></div>
+                  <p class="text-muted mt-2">Students scan this QR</p>
+                </div>
+                <div class="col-md-7">
+                  <h5 id="qrSubject">-</h5>
+                  <p><strong>Class:</strong> <span id="qrClass">-</span></p>
+                  <p><strong>Mode:</strong> <span id="qrMode">-</span></p>
+                  <p><strong>Session ID:</strong> <span id="qrSessionId">-</span></p>
+                  <p><strong>Started:</strong> <span id="qrDate">-</span></p>
+                  <div class="mt-2 d-flex gap-2">
+                    <button id="endSessionBtn" class="btn btn-outline-danger">End Session</button>
+                    <button id="openAttendanceBtn" class="btn btn-outline-primary">Open Attendance Editor</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <hr>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <div class="card stat-card p-3">
+                  <div class="small text-muted">Total Sessions (this month)</div>
+                  <div class="h4" id="statTotalSessions">0</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card stat-card p-3">
+                  <div class="small text-muted">Avg Attendance</div>
+                  <div class="h4" id="statAvgAttendance">0%</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card stat-card p-3">
+                  <div class="small text-muted">Students Below Threshold</div>
+                  <div class="h4 text-danger" id="statLowCount">0</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <canvas id="attendanceOverviewChart" height="120"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h5 class="mb-3">Low Attendance Alerts</h5>
+            <div id="lowAlertsList"></div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm mt-3">
+          <div class="card-body">
+            <h6>Quick Actions</h6>
+            <div class="d-grid gap-2 mt-2">
+              <a href="faculty-add-report.html" class="btn btn-outline-secondary">Add Report</a>
+              <a href="student-chat.html" class="btn btn-outline-secondary">Open Chat</a>
+              <a href="student-reports.html" class="btn btn-outline-secondary">My Reports</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-body">
+        <h5>Recent Sessions</h5>
+        <div class="table-responsive">
+          <table class="table table-striped mt-2">
+            <thead><tr><th>Subject</th><th>Class</th><th>Date</th><th>Present</th><th>Total</th><th>Avg%</th></tr></thead>
+            <tbody id="recentSessionsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="classes.js"></script>
+  <script src="utils.js"></script>
+  <script src="auth.js"></script>
+  <script src="attendance.js"></script>
+  <script src="qr-utils.js"></script>
+
+  <script>
+    // require faculty auth
+    try { auth.requireAuth('faculty'); } catch(e) { /* best-effort */ }
+
+    const LOW_THRESHOLD = 75; // percent
+    let currentSession = null;
+
+    function populateClassSelect() {
+      const sel = document.getElementById('pclass');
+      if (!sel) return;
+      if (sel.options.length > 0) return; // classes.js already may fill
+      const classes = ["","BCA 1","BCA 2","MCA 1","MCA 2","BBA 1","BBA 2","BBA 3","MBA 1","MBA 2","DIT","BCOM","MCOM","BTECH","BSCIT","MTECH"];
+      classes.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c||'Select Class';sel.appendChild(o)});
+    }
+
+    function refreshStats() {
+      const sessions = JSON.parse(localStorage.getItem('sessions')) || [];
+      const students = JSON.parse(localStorage.getItem('students')) || [];
+      const me = auth.getCurrentUser ? auth.getCurrentUser() : JSON.parse(localStorage.getItem('currentUser') || 'null');
+      const mySessions = sessions.filter(s => s.facultyId === (me && me.id));
+
+      // totals for this month
+      const now = new Date();
+      const monthSessions = mySessions.filter(s => new Date(s.date).getMonth() === now.getMonth() && new Date(s.date).getFullYear() === now.getFullYear());
+      document.getElementById('statTotalSessions').textContent = monthSessions.length;
+
+      // build attendance per student
+      const attendanceMap = {};
+      monthSessions.forEach(s => {
+        const att = s.attendance || {};
+        Object.keys(att).forEach(stId => {
+          if (!attendanceMap[stId]) attendanceMap[stId] = { present:0, total:0 };
+          attendanceMap[stId].total++;
+          if (att[stId] === 'present') attendanceMap[stId].present++;
+        });
+      });
+
+      const rates = Object.entries(attendanceMap).map(([id, v]) => ({ id, pct: v.total>0 ? Math.round((v.present/v.total)*100) : 0 }));
+      const avg = rates.length ? Math.round(rates.reduce((a,b)=>a+b.pct,0)/rates.length) : 0;
+      document.getElementById('statAvgAttendance').textContent = avg + '%';
+
+      const lows = rates.filter(r => r.pct < LOW_THRESHOLD);
+      document.getElementById('statLowCount').textContent = lows.length;
+
+      const lowList = document.getElementById('lowAlertsList'); lowList.innerHTML = '';
+      if (lows.length === 0) lowList.innerHTML = '<div class="text-muted">No students below threshold</div>';
+      lows.slice(0,10).forEach(r => {
+        const s = students.find(st => String(st.id) === String(r.id) || st.studentId === r.id) || { name:'Unknown', studentId:r.id };
+        const div = document.createElement('div'); div.className='d-flex align-items-start justify-content-between py-2';
+        div.innerHTML = `<div><strong>${s.name}</strong><div class="small text-muted">${s.studentId || s.id} — ${r.pct}%</div></div><div><a href="student-reports.html" class="btn btn-sm btn-outline-primary">Message</a></div>`;
+        lowList.appendChild(div);
+      });
+
+      // recent sessions table
+      const tbody = document.getElementById('recentSessionsBody'); tbody.innerHTML = '';
+      const recent = mySessions.slice(-10).reverse();
+      recent.forEach(s => {
+        const att = s.attendance || {}; const total = Object.keys(att).length; const present = Object.values(att).filter(x=>x==='present').length; const avgPct = total? Math.round((present/total)*100):0;
+        const tr = document.createElement('tr'); tr.innerHTML = `<td>${s.subject}</td><td>${s.class||'—'}</td><td>${s.date}</td><td>${present}</td><td>${total}</td><td>${avgPct}%</td>`; tbody.appendChild(tr);
+      });
+
+      // update overview chart
+      try {
+        const chartCanvas = document.getElementById('attendanceOverviewChart');
+        const last7 = [];
+        for (let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); last7.push(d.toISOString().split('T')[0]); }
+        const data = last7.map(date=>{
+          const s = mySessions.filter(x=>x.date===date);
+          if (!s.length) return null;
+          const all = s.reduce((acc,ss)=>{ const att=ss.attendance||{}; acc.present+=Object.values(att).filter(v=>v==='present').length; acc.total+=Object.keys(att).length; return acc }, {present:0,total:0});
+          return all.total? Math.round((all.present/all.total)*100):0;
+        });
+
+        if (!window._profChart) window._profChart = new Chart(chartCanvas.getContext('2d'), { type:'line', data:{ labels: last7.map(d=>new Date(d).toLocaleDateString()), datasets:[{ label:'Attendance %', data, borderColor:'#007bff', backgroundColor:'rgba(0,123,255,0.1)', spanGaps:true }] }, options:{ responsive:true, scales:{ y:{ min:0, max:100 } } } });
+        else { window._profChart.data.datasets[0].data = data; window._profChart.data.labels = last7.map(d=>new Date(d).toLocaleDateString()); window._profChart.update(); }
+      } catch(e){ console.error(e); }
+    }
+
+    // Start/End session handlers
+    document.getElementById('profSessionForm').addEventListener('submit', (e)=>{
+      e.preventDefault();
+      if (currentSession) { alert('End current session before starting another.'); return; }
+      const subject = document.getElementById('psubject').value.trim();
+      const className = document.getElementById('pclass').value;
+      const mode = document.getElementById('pmode').value;
+      const sessionData = { subject, class: className, mode, date: new Date().toISOString().split('T')[0], startTime: new Date().toLocaleTimeString() };
+      currentSession = attendanceManager.createSession(sessionData);
+      // ensure attendanceManager rendered QR and populated fields
+      attendanceManager.generateSessionQR(currentSession);
+      document.getElementById('professionalQrCard').style.display = 'block';
+      document.getElementById('activeSessionBadge').textContent = 'Active Session'; document.getElementById('activeSessionBadge').className='badge bg-success active-badge';
+      refreshStats();
+    });
+
+    document.getElementById('endSessionBtn').addEventListener('click', ()=>{
+      if (!currentSession) return; currentSession.status='completed';
+      const sessions = JSON.parse(localStorage.getItem('sessions')) || []; const idx = sessions.findIndex(s=>s.id===currentSession.id); if (idx!==-1){ sessions[idx]=currentSession; localStorage.setItem('sessions', JSON.stringify(sessions)); }
+      currentSession=null; document.getElementById('professionalQrCard').style.display='none'; document.getElementById('activeSessionBadge').textContent='No Active Session'; document.getElementById('activeSessionBadge').className='badge bg-secondary active-badge';
+      refreshStats();
+    });
+
+    document.getElementById('openAttendanceBtn').addEventListener('click', ()=>{ if (currentSession) attendanceManager.showSessionAttendance(currentSession); else alert('No active session'); });
+
+    // init
+    populateClassSelect(); refreshStats();
+    // poll to keep data fresh
+    setInterval(refreshStats, 5000);
+  </script>
+</body>
+</html>
